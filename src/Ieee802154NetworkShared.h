@@ -30,6 +30,17 @@ constexpr uint8_t MESSAGE_ID_PENDING_FIRMWARE_WIFI_CREDENTIALS_RESPONSE_V1 = 0x4
 constexpr uint8_t MESSAGE_ID_PENDING_FIRMWARE_CHECKSUM_RESPONSE_V1 = 0x41;
 constexpr uint8_t MESSAGE_ID_PENDING_FIRMWARE_URL_RESPONSE_V1 = 0x42;
 
+// Firmware update over 802.15.4, for nodes without WiFi. The node pulls the firmware from the host in chunks.
+// 1. Host offers the firmware with PendingFirmwareOtaResponseV1 when the node asks for pending data.
+// 2. Node asks for a few chunks at a time with FirmwareChunkRequestV1, and host answers with one
+//    FirmwareChunkResponseV1 per chunk, or with FirmwareChunkUnavailableResponseV1.
+// 3. Node reports the result with FirmwareOtaResultV1, and restarts on success.
+constexpr uint8_t MESSAGE_ID_PENDING_FIRMWARE_OTA_RESPONSE_V1 = 0x60;
+constexpr uint8_t MESSAGE_ID_FIRMWARE_CHUNK_REQUEST_V1 = 0x61;
+constexpr uint8_t MESSAGE_ID_FIRMWARE_CHUNK_RESPONSE_V1 = 0x62;
+constexpr uint8_t MESSAGE_ID_FIRMWARE_CHUNK_UNAVAILABLE_RESPONSE_V1 = 0x63;
+constexpr uint8_t MESSAGE_ID_FIRMWARE_OTA_RESULT_V1 = 0x64;
+
 /**
  * Regular payload message send by node to host.
  */
@@ -120,6 +131,81 @@ struct __attribute__((packed)) PendingFirmwareUrlResponseV1 {
   char url[74];        // url where to find firmware binary. Note the max file path.
   uint32_t identifier; // Set by host. All firmware update will have the same ID, so node should verify that they are
   // identical across pending firmware responses.
+};
+
+/**
+ * Sent by host when node has been informed about pending messages, to offer a firmware update over 802.15.4.
+ * The node then asks for the firmware with FirmwareChunkRequestV1.
+ */
+struct __attribute__((packed)) PendingFirmwareOtaResponseV1 {
+  uint8_t id = MESSAGE_ID_PENDING_FIRMWARE_OTA_RESPONSE_V1;
+  uint32_t identifier;       // Set by host, and changes when the offered firmware changes. Used in all messages for
+                             // this firmware update.
+  uint32_t size;             // Size of the firmware, in bytes.
+  char md5[32];              // MD5 hash of the firmware, in lowercase hex. Does not include trailing \0
+  uint32_t firmware_version; // Firmware version of the firmware, or 0 if unknown. A node that already runs this
+                             // version reports success right away instead of updating.
+};
+
+/**
+ * Sent by node to ask for the next chunks of the firmware offered in PendingFirmwareOtaResponseV1.
+ * The host answers with one FirmwareChunkResponseV1 per chunk, starting at offset. If the host does not have all of
+ * them, it sends the ones it has, followed by one FirmwareChunkUnavailableResponseV1 for the first chunk it does not
+ * have.
+ */
+struct __attribute__((packed)) FirmwareChunkRequestV1 {
+  uint8_t id = MESSAGE_ID_FIRMWARE_CHUNK_REQUEST_V1;
+  uint32_t identifier; // From PendingFirmwareOtaResponseV1.
+  uint32_t offset;     // Offset in the firmware of the first chunk, in bytes.
+  uint8_t count;       // Number of chunks wanted. Each chunk has up to FIRMWARE_CHUNK_MAX_DATA_SIZE bytes.
+};
+
+/**
+ * Sent by host with one chunk of the firmware. All chunks but the last in the firmware are full, with
+ * FIRMWARE_CHUNK_MAX_DATA_SIZE bytes. A chunk can get lost, so the node asks again from the first offset it is
+ * missing.
+ */
+struct __attribute__((packed)) FirmwareChunkResponseV1 {
+  uint8_t id = MESSAGE_ID_FIRMWARE_CHUNK_RESPONSE_V1;
+  uint32_t identifier; // From PendingFirmwareOtaResponseV1.
+  uint32_t offset;     // Offset in the firmware of this chunk, in bytes.
+  uint8_t data[];      // We know the size as we know the size from the decrypted outer message. Max size
+                       // FIRMWARE_CHUNK_MAX_DATA_SIZE bytes.
+};
+
+// Maximum number of firmware bytes in one FirmwareChunkResponseV1.
+constexpr uint8_t FIRMWARE_CHUNK_MAX_DATA_SIZE = MAX_MESSAGE_SIZE - sizeof(FirmwareChunkResponseV1);
+
+// Why the host could not send the requested chunks. See FirmwareChunkUnavailableResponseV1.
+constexpr uint8_t FIRMWARE_CHUNK_UNAVAILABLE_RETRY_LATER = 0; // Not available yet. Ask again after retry_after_ms.
+constexpr uint8_t FIRMWARE_CHUNK_UNAVAILABLE_ABORT = 1;       // Will not be available. Stop the firmware update.
+
+/**
+ * Sent by host instead of FirmwareChunkResponseV1 when it cannot send the requested chunks.
+ */
+struct __attribute__((packed)) FirmwareChunkUnavailableResponseV1 {
+  uint8_t id = MESSAGE_ID_FIRMWARE_CHUNK_UNAVAILABLE_RESPONSE_V1;
+  uint32_t identifier;     // From FirmwareChunkRequestV1.
+  uint32_t offset;         // From FirmwareChunkRequestV1.
+  uint8_t reason;          // One of FIRMWARE_CHUNK_UNAVAILABLE_*.
+  uint16_t retry_after_ms; // For FIRMWARE_CHUNK_UNAVAILABLE_RETRY_LATER, when to ask again.
+};
+
+// Result of a firmware update over 802.15.4. See FirmwareOtaResultV1.
+constexpr uint8_t FIRMWARE_OTA_RESULT_SUCCESS = 0;         // Firmware written and verified. Node restarts.
+constexpr uint8_t FIRMWARE_OTA_RESULT_ALREADY_UPDATED = 1; // Node already runs the offered firmware version.
+constexpr uint8_t FIRMWARE_OTA_RESULT_TIMEOUT = 2;         // Host stopped answering, or did not send data in time.
+constexpr uint8_t FIRMWARE_OTA_RESULT_ABORTED = 3;         // Host answered FIRMWARE_CHUNK_UNAVAILABLE_ABORT.
+constexpr uint8_t FIRMWARE_OTA_RESULT_INVALID = 4;         // MD5 mismatch, or not a valid firmware image.
+constexpr uint8_t FIRMWARE_OTA_RESULT_FLASH_ERROR = 5;     // No room, or writing to flash failed.
+
+/**
+ * Sent by node when a firmware update over 802.15.4 has finished, successfully or not.
+ */
+struct __attribute__((packed)) FirmwareOtaResultV1 {
+  uint8_t id = MESSAGE_ID_FIRMWARE_OTA_RESULT_V1;
+  uint32_t identifier; // From PendingFirmwareOtaResponseV1.
+  uint8_t result;      // One of FIRMWARE_OTA_RESULT_*.
 };
 
 }; // namespace Ieee802154NetworkShared
