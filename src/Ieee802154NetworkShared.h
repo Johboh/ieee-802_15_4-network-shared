@@ -22,6 +22,8 @@ constexpr uint8_t MESSAGE_ID_FORGET_HOST_RESPONSE_V1 = 0x22;
 
 constexpr uint8_t MESSAGE_ID_PENDING_TIMESTAMP_RESPONSE_V1 = 0x30;
 constexpr uint8_t MESSAGE_ID_PENDING_PAYLOAD_RESPONSE_V1 = 0x31;
+// Sent by host after the last pending message. Nodes that don't know this message ignore it.
+constexpr uint8_t MESSAGE_ID_PENDING_COMPLETE_RESPONSE_V1 = 0x32;
 
 // Firmware update when using WiFi.
 constexpr uint8_t MESSAGE_ID_PENDING_FIRMWARE_WIFI_CREDENTIALS_RESPONSE_V1 = 0x40;
@@ -74,6 +76,14 @@ struct __attribute__((packed)) PendingTimestampResponseV1 {
 struct __attribute__((packed)) PendingPayloadResponseV1 {
   uint8_t id = MESSAGE_ID_PENDING_PAYLOAD_RESPONSE_V1;
   uint8_t payload[]; // We know the size as we know the size from the decrypted outer message. Max size 78 bytes.
+};
+
+/**
+ * Sent by host after it has sent all pending messages to a node, so the node can stop listening right away instead
+ * of waiting for a timeout. Older hosts don't send this, so nodes must still fall back to a timeout.
+ */
+struct __attribute__((packed)) PendingCompleteResponseV1 {
+  uint8_t id = MESSAGE_ID_PENDING_COMPLETE_RESPONSE_V1;
 };
 
 /**
