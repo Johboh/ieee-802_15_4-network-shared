@@ -216,7 +216,8 @@ struct __attribute__((packed)) FirmwareOtaResultV1 {
 
 /**
  * Sent by node to tell the host about itself, like what chip it has and how its firmware is updated. Nodes send this
- * after host discovery, when the information has changed, and when the host asks with SendDeviceInfoResponseV1.
+ * after host discovery, after their firmware changed, when the fields of the application change, and when the host
+ * asks with SendDeviceInfoResponseV1.
  *
  * The fields are tag-length-value fields, one after the other: [tag][length][value]... See DEVICE_INFO_TAG_* for
  * the tags, and DeviceInfoWriter and DeviceInfoReader to write and read them. Receivers skip fields with tags they
