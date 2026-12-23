@@ -27,6 +27,21 @@ void app_main(void) {
   Ieee802154NetworkShared::FirmwareChunkResponseV1 firmware_chunk_response;
   Ieee802154NetworkShared::FirmwareChunkUnavailableResponseV1 firmware_chunk_unavailable_response;
   Ieee802154NetworkShared::FirmwareOtaResultV1 firmware_ota_result;
+  Ieee802154NetworkShared::DeviceInfoV1 device_info;
+  Ieee802154NetworkShared::SendDeviceInfoResponseV1 send_device_info_response;
+
+  // Write device info fields, and read them back.
+  uint8_t fields[Ieee802154NetworkShared::DEVICE_INFO_MAX_FIELDS_SIZE];
+  Ieee802154NetworkShared::DeviceInfoWriter writer(fields, sizeof(fields));
+  writer.addUint(Ieee802154NetworkShared::DEVICE_INFO_TAG_FLASH_SIZE, 4 * 1024 * 1024);
+  writer.addVersion(Ieee802154NetworkShared::DEVICE_INFO_TAG_IDF_VERSION, 5, 4, 3);
+  writer.addString(Ieee802154NetworkShared::DEVICE_INFO_TAG_HARDWARE, "My board");
+
+  Ieee802154NetworkShared::DeviceInfoReader reader(fields, writer.size());
+  Ieee802154NetworkShared::DeviceInfoField field;
+  while (reader.next(field)) {
+    ESP_LOGI("example", "Device info field 0x%02x, %u bytes", field.tag, field.length);
+  }
 
   while (1) {
     vTaskDelay(500 / portTICK_PERIOD_MS);
