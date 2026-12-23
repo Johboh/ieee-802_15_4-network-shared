@@ -20,6 +20,13 @@ void app_main(void) {
   Ieee802154NetworkShared::PendingFirmwareWifiCredentialsResponseV1 pending_firmware_wifi_credentials_response;
   Ieee802154NetworkShared::PendingFirmwareChecksumResponseV1 pending_firmware_checksum_response;
   Ieee802154NetworkShared::PendingFirmwareUrlResponseV1 pending_firmware_url_response;
+  Ieee802154NetworkShared::ForgetHostResponseV1 forget_host_response;
+  Ieee802154NetworkShared::PendingCompleteResponseV1 pending_complete_response;
+  Ieee802154NetworkShared::PendingFirmwareOtaResponseV1 pending_firmware_ota_response;
+  Ieee802154NetworkShared::FirmwareChunkRequestV1 firmware_chunk_request;
+  Ieee802154NetworkShared::FirmwareChunkResponseV1 firmware_chunk_response;
+  Ieee802154NetworkShared::FirmwareChunkUnavailableResponseV1 firmware_chunk_unavailable_response;
+  Ieee802154NetworkShared::FirmwareOtaResultV1 firmware_ota_result;
 
   while (1) {
     vTaskDelay(500 / portTICK_PERIOD_MS);
